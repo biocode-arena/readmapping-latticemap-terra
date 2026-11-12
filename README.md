@@ -22,15 +22,12 @@ Rank 21 of 21 in the readmapping Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How LatticeMap Terra works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-From a FASTA reference and manifest-listed FASTQ files, it builds a sorted array of minimizer hashes, positions and strand bits.
-Short-read hits vote for strand and start position; candidates selected by votes and ungapped mismatch counts undergo banded edit-distance refinement.
-Pair selection combines edit costs with a bounded penalty for start-to-start separation, estimated from early confident pairs.
-Exact 12-base searches near a mate provide rescue candidates, and selected short-read spans receive a separate banded traceback.
-Long reads use bounded dynamic programming over ordered anchors.
-When verified, nonoverlapping anchors span at least 70% of the read, inter-anchor gaps receive banded alignment and terminal bases are soft-clipped.
-Gaps exceeding 512 bases or differing in length by more than 80 bases use approximate operations.
-Otherwise, the chain extrapolates a reference span with an approximate CIGAR.
-SAM output omits sequence and quality; MAPQ uses competing candidate or chain scores.
+- Refine short-read candidates selected by votes and ungapped mismatch counts with banded edit distance
+- Rescue mates with exact 12-base searches near their partners
+- Use banded alignment between verified, nonoverlapping long-read anchors spanning at least 70% of the read
+- Use approximate operations for gaps exceeding 512 bases or differing in length by more than 80 bases
+- Use an extrapolated reference span and approximate CIGAR if the long-read anchor conditions are unmet
+- Write SAM without sequence and quality, with MAPQ from competing candidate or chain scores
 
 ## Design compared with established tools
 

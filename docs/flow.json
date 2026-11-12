@@ -204,7 +204,7 @@
     {
       "id": "cluster",
       "title": "Cluster short-read hits",
-      "detail": "Group starts within 5 bp; keep 80 by votes, then 12 vote leaders plus up to 12 mismatch leaders.",
+      "detail": "Group starts within 5 bp; keep 80 by votes, then 12 with most votes plus up to 12 with fewest mismatches.",
       "methods": [
         "candidate_selection/anchor_chaining/diagonal_clustering"
       ],
@@ -507,7 +507,7 @@
     {
       "id": "confidence",
       "title": "Score mapping confidence",
-      "detail": "Use 6×mate margin; pairs also use 4.34×pair margin, taking the maximum; cap 60 (one-vote solos: 15).",
+      "detail": "Use 6×mate margin; for pairs, take max with 4.34×pair margin; cap 60 (independent, one-vote hits: 15).",
       "methods": [
         "mapping_quality/score_margin/best_vs_second_best_score"
       ],
