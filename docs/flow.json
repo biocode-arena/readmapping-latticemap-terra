@@ -1,0 +1,917 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "LatticeMap Terra",
+  "category": "readmapping",
+  "source": {
+    "files": [
+      "build.sh",
+      "mapper.cpp",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "reference",
+      "label": "Reference",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "manifest",
+      "label": "Read manifest",
+      "format": "TSV; FASTQ paths",
+      "read": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "index",
+      "title": "Index reference minimizers",
+      "detail": "Sort canonical minimizers: k=17, window=7 for paired reads; k=15, window=10 for long reads.",
+      "methods": [
+        "seeding/subsampled_seeds/minimizers"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "manifest",
+        "reference"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            4,
+            4
+          ],
+          "snippet": "exec \"$here/mapper\" \"$@\""
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            165,
+            165
+          ],
+          "snippet": "ifstream manifest(argv[2]);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            166,
+            166
+          ],
+          "snippet": "bool paired=tech==\"illumina\";"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            25,
+            25
+          ],
+          "snippet": "static int K=17, W=7;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            167,
+            167
+          ],
+          "snippet": "if(!paired){K=15;W=10;} read_ref(argv[1]);build_index();"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            35,
+            35
+          ],
+          "snippet": "bool rv=r<f; uint32_t h=mix64(rv?r:f);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            36,
+            36
+          ],
+          "snippet": "while (!dq.empty() && dq.back().hash>=h) dq.pop_back();"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            38,
+            38
+          ],
+          "snippet": "if(valid>=K+W-1 && int(dq.front().pos)!=prev)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            48,
+            48
+          ],
+          "snippet": "index_data.push_back((uint64_t(s.hash)<<32)|((c.start+s.pos)<<1)|s.rev);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            49,
+            49
+          ],
+          "snippet": "sort(index_data.begin(),index_data.end());"
+        }
+      ]
+    },
+    {
+      "id": "match",
+      "title": "Match read minimizers",
+      "detail": "Read FASTQ batches; query equal-hash index ranges; skip seeds with >400 hits (paired) or >80 (long).",
+      "methods": [
+        "candidate_selection/seed_frequency_control/high_occurrence_seed_filter"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            167,
+            167
+          ],
+          "snippet": "Reader in1(paths[0]);unique_ptr<Reader> in2;if(paired)in2.reset(new Reader(paths[1]));"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "const int batch=paired?4096:512;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "while((int)a.size()<batch&&in1.next(r))"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            70,
+            70
+          ],
+          "snippet": "auto ss=seeds(seq);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            71,
+            71
+          ],
+          "snippet": "auto [a,b]=lookup(s.hash); if(b-a>400)continue;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            120,
+            120
+          ],
+          "snippet": "auto ss=seeds(seq);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            121,
+            121
+          ],
+          "snippet": "auto [a,b]=lookup(s.hash);if(b-a>80)continue;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            53,
+            53
+          ],
+          "snippet": "lower_bound(index_data.begin(),index_data.end(),a)-index_data.begin()"
+        }
+      ]
+    },
+    {
+      "id": "cluster",
+      "title": "Cluster short-read hits",
+      "detail": "Group starts within 5 bp; keep 80 by votes, then 12 vote leaders plus up to 12 mismatch leaders.",
+      "methods": [
+        "candidate_selection/anchor_chaining/diagonal_clustering"
+      ],
+      "condition": "If paired reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            74,
+            74
+          ],
+          "snippet": "(hits[j].key&((1LL<<40)-1))<=center+5"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            75,
+            75
+          ],
+          "snippet": "uint32_t gp=uint32_t(hits[(i+j-1)/2].key&((1LL<<40)-1));"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            76,
+            76
+          ],
+          "snippet": "if(cands.size()>80)cands.resize(80);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            77,
+            77
+          ],
+          "snippet": "cost+=(p<0||p>=(int)r.size()||r[p]!=q[j]);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            79,
+            79
+          ],
+          "snippet": "for(int i=0;i<(int)cands.size()&&i<12;i++)shortlist.push_back(cands[i]);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            80,
+            80
+          ],
+          "snippet": "sort(cands.begin(),cands.end(),[](auto&a,auto&b){return a.cost<b.cost;});"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            80,
+            80
+          ],
+          "snippet": "for(int i=0;i<(int)cands.size()&&i<12;i++)"
+        }
+      ]
+    },
+    {
+      "id": "refine",
+      "title": "Refine candidate windows",
+      "detail": "Unit-edit DP: ±12 bp windows, ±14 bp band, free reference ends; retain up to 16 placements.",
+      "methods": [
+        "base_level_alignment/substitution_scoring/fixed_mismatch_penalty",
+        "base_level_alignment/dp_strategy/window_alignment",
+        "base_level_alignment/edit_distance_alignment/bounded_edit_distance"
+      ],
+      "condition": "If paired reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            81,
+            81
+          ],
+          "snippet": "for(auto &c:shortlist)refine(c,c.rev?rc:seq);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            60,
+            60
+          ],
+          "snippet": "int n=q.size(), d=12; int base=max(0,c.pos-d), end=min((int)r.size(),c.pos+n+d);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            61,
+            61
+          ],
+          "snippet": "vector<int> prev(width+1,0),cur(width+1,10000),ps(width+1),cs(width+1);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            62,
+            62
+          ],
+          "snippet": "int lo=max(1,c.pos-base+i-d-2),hi=min(width,c.pos-base+i+d+2);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            63,
+            63
+          ],
+          "snippet": "int a=prev[j-1]+(q[i-1]!=r[base+j-1]); int b=prev[j]+1; int z=cur[j-1]+1;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            66,
+            66
+          ],
+          "snippet": "if(prev[j]<best){best=prev[j];bj=j;}"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            83,
+            83
+          ],
+          "snippet": "if(result.size()>16)result.resize(16);return result;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            94,
+            94
+          ],
+          "snippet": "return max(9,n*18/100);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            95,
+            95
+          ],
+          "snippet": "if(v.empty()||v[0].cost>score_limit(n))return x;"
+        }
+      ]
+    },
+    {
+      "id": "rescue",
+      "title": "Rescue weak mates",
+      "detail": "For missing or uncertain mates, search up to six 12-mers near a mate (±1,300 bp); refine up to 20 starts.",
+      "methods": [
+        "seeding/fixed_length_exact_seeds/fixed_length_kmers",
+        "paired_end_handling/mate_recovery/windowed_mate_rescue"
+      ],
+      "condition": "If weak",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            98,
+            98
+          ],
+          "snippet": "(cb.empty()||cb[0].cost>8 || (cb.size()>1&&cb[1].cost-cb[0].cost<3))"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            99,
+            99
+          ],
+          "snippet": "rescue(ca,a.seq,cb[0]);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            87,
+            87
+          ],
+          "snippet": "if(anchor.cid<0||anchor.cost>15)return; int rev=1-anchor.rev;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            88,
+            88
+          ],
+          "snippet": "int lo=max(0,anchor.pos-1300),hi=min((int)r.size(),anchor.pos+1300+(int)seq.size());"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            89,
+            89
+          ],
+          "snippet": "for(int off: {0,15,30,45,60,75})"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            89,
+            89
+          ],
+          "snippet": "string mer=q.substr(off,12); size_t p=r.find(mer,lo);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            90,
+            90
+          ],
+          "snippet": "if(plausible(c,anchor))cs.push_back(c);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            91,
+            91
+          ],
+          "snippet": "if(cs.size()>20)cs.resize(20);for(auto &c:cs){refine(c,q);"
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "title": "Select paired placements",
+      "detail": "Rank inward pairs by 3×edit sum + distance penalty ≤8; allow 7 extra edits over independent choices.",
+      "methods": [
+        "paired_end_handling/pair_scoring/additive_pair_score"
+      ],
+      "condition": "If paired reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            85,
+            85
+          ],
+          "snippet": "if(a.cid!=b.cid||a.rev==b.rev)return false;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            85,
+            85
+          ],
+          "snippet": "return r.pos>=f.pos-20&&r.pos-f.pos<1300;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            94,
+            94
+          ],
+          "snippet": "return max(9,n*18/100);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            101,
+            101
+          ],
+          "snippet": "Result ra=single_select(ca,a.seq.size()),rb=single_select(cb,b.seq.size());"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            26,
+            26
+          ],
+          "snippet": "static double insert_mean=250.0, insert_sd=100.0;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            103,
+            103
+          ],
+          "snippet": "double z=(dist-insert_mean)/insert_sd; double cost=3.0*(ca[i].cost+cb[j].cost)+min(8.0,z*z/2);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "if(ca[ai].cost+cb[bi].cost<=solo+7)"
+        }
+      ]
+    },
+    {
+      "id": "confidence",
+      "title": "Score mapping confidence",
+      "detail": "Use 6×mate margin; pairs also use 4.34×pair margin, taking the maximum; cap 60 (one-vote solos: 15).",
+      "methods": [
+        "mapping_quality/score_margin/best_vs_second_best_score"
+      ],
+      "condition": "If paired reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            95,
+            95
+          ],
+          "snippet": "int second=v.size()>1?v[1].cost:n;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            95,
+            95
+          ],
+          "snippet": "x.mapq=min(60,delta*6);if(v[0].votes<=1)x.mapq=min(x.mapq,15);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "int q=second>1e20?60:min(60,max(0,int(4.34*(second-best))));"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "int aq=ai==0?(ca.size()>1?max(0,ca[1].cost-ca[0].cost)*6:60):0;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "ra.mapq=min(60,max(q,aq));rb.mapq=min(60,max(q,bq));"
+        }
+      ]
+    },
+    {
+      "id": "chain",
+      "title": "Chain long-read anchors",
+      "detail": "Colinear DP: ≤100 predecessors within 10 kb; require score ≥50; derive MAPQ from rival-chain margin.",
+      "methods": [
+        "candidate_selection/anchor_chaining/colinear_chaining_dp"
+      ],
+      "condition": "If long reads",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "for(int j=i-1;j>=0&&examined<100;j--)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "if(h[j].cid!=h[i].cid||h[j].rev!=h[i].rev)break;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "if(dr>10000)break;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "int gain=min(dq,55)-diff/5-(max(dr,dq)>1000?5:0);int sc=dp[j]+gain;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            127,
+            127
+          ],
+          "snippet": "if(besti<0||best<50)return {};"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            128,
+            128
+          ],
+          "snippet": "if(qspan<100&&n>1000)return {};"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            129,
+            129
+          ],
+          "snippet": "slope=max(0.8,min(1.2,slope));"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            131,
+            131
+          ],
+          "snippet": "out.mapq=min(60,max(0,(best-second)*60/max(1,best)));"
+        }
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Fill gaps between anchors",
+      "detail": "If ≥2 exact anchors span ≥70 %: clip ends, align gaps ≤512 bp differing by ≤80 bp; else use lengths.",
+      "methods": [
+        "base_level_alignment/dp_strategy/gap_filling_between_anchors"
+      ],
+      "condition": "If long read maps",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            133,
+            133
+          ],
+          "snippet": "for(int i=besti;i>=0;i=pred[i])chain.push_back(i);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            135,
+            135
+          ],
+          "snippet": "if(q.compare(a.q,K,ref,rp,K)==0)chosen.push_back(a);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            136,
+            136
+          ],
+          "snippet": "if(chosen.size()>=2&&chosen.back().q+K-chosen.front().q>=n*7/10)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            136,
+            136
+          ],
+          "snippet": "if(firsta.q)cigar=to_string(firsta.q)+\"S\";"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            136,
+            136
+          ],
+          "snippet": "cigar+=gap_cigar(q,ref,qs,rs,qgap,rgap);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            112,
+            112
+          ],
+          "snippet": "if(n>512||m>512||abs(n-m)>80)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            113,
+            113
+          ],
+          "snippet": "int band=abs(n-m)+12;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            115,
+            115
+          ],
+          "snippet": "int a=prev[j-1]+(q[qi+i-1]!=r[ri+j-1]),b=prev[j]+1,d=cur[j-1]+1;"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Trace and buffer alignments",
+      "detail": "Trace selected short-read spans; buffer primary SAM records, using length-only long-read CIGAR fallbacks.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            146,
+            146
+          ],
+          "snippet": "int n=q.size(),m=c.span,band=abs(n-m)+12;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            150,
+            150
+          ],
+          "snippet": "int a=prev[j-1]+(q[i-1]!=ref[c.pos+j-1]),b=prev[j]+1,d=cur[j-1]+1;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            152,
+            152
+          ],
+          "snippet": "if(t==0){ops.push_back('M');i--;j--;}"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            158,
+            158
+          ],
+          "snippet": "mate?short_cigar(r,x.c):(x.cigar.empty()?approximate_cigar(r.seq.size(),x.c.span):x.cigar)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            140,
+            140
+          ],
+          "snippet": "int match=min(query_len,ref_len); string s=to_string(match)+\"M\";"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            162,
+            162
+          ],
+          "snippet": "to_string(x.mapped?x.mapq:0)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "outputs[i]=sam(a[i],res.first,1,&res.second)+sam(b[i],res.second,2,&res.first);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "else outputs[i]=sam(a[i],map_long(a[i].seq),0);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            167,
+            167
+          ],
+          "snippet": "FILE *out=fopen(argv[3],\"w\");"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "for(auto &o:outputs)fwrite(o.data(),1,o.size(),out);"
+        }
+      ]
+    },
+    {
+      "id": "learn",
+      "title": "Update mate distance model",
+      "detail": "Before 32,768 pairs, batches with >100 confident pairs set mean and SD (≥30 bp) after 2 % tail trimming.",
+      "methods": [
+        "paired_end_handling/insert_size_model/insert_size_estimated_from_data"
+      ],
+      "condition": "If early pairs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "res.first.proper && res.first.mapq>=30 && res.second.mapq>=30 && res.first.c.cost<8 && res.second.c.cost<8"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "inserts[i]=abs(res.first.c.pos-res.second.c.pos);"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "for(auto &w:workers)w.join(); if(paired && count<32768)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "if(iv.size()>100)"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "int low=iv.size()/50,high=iv.size()-low;"
+        },
+        {
+          "file": "mapper.cpp",
+          "lines": [
+            168,
+            168
+          ],
+          "snippet": "insert_mean=mean;insert_sd=max(30.0,sqrt(vs/(high-low))*1.1);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "index"
+    ],
+    [
+      "match"
+    ],
+    [
+      "cluster"
+    ],
+    [
+      "refine"
+    ],
+    [
+      "rescue"
+    ],
+    [
+      "pair"
+    ],
+    [
+      "confidence"
+    ],
+    [
+      "chain"
+    ],
+    [
+      "gaps"
+    ],
+    [
+      "report"
+    ],
+    [
+      "learn"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 1,
+      "last_row": 10,
+      "label": "Repeat per 4,096 pairs or 512 long reads"
+    }
+  ],
+  "bypass": [],
+  "outputs": [
+    {
+      "id": "sam",
+      "label": "Alignments",
+      "format": "SAM"
+    }
+  ]
+}

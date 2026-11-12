@@ -1,0 +1,25 @@
+{
+  "flow_has_accent_key": false,
+  "flow_stage_count": 11,
+  "flow_stage_titles": [
+    "Index reference minimizers",
+    "Match read minimizers",
+    "Cluster short-read hits",
+    "Refine candidate windows",
+    "Rescue weak mates",
+    "Select paired placements",
+    "Score mapping confidence",
+    "Chain long-read anchors",
+    "Fill gaps between anchors",
+    "Trace and buffer alignments",
+    "Update mate distance model"
+  ],
+  "tool": "LatticeMap Terra",
+  "category": "readmapping",
+  "ontology_task": "readmapping",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 49,
+  "tool_method_count": 13,
+  "ontology_outside_count": 0,
+  "ontology_alt": "LatticeMap Terra ranks 21 of 21 in readmapping (Combined 47.6, SOTA baseline 83.5). It uses 13 ontology methods; 0 are outside the reference library."
+}
